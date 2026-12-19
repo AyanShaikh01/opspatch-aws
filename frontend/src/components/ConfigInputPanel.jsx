@@ -185,7 +185,7 @@ export default function ConfigInputPanel({
         >
           <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent" />
           <span className="font-mono">
-            Archiving to S3 → Analyzing with Amazon Bedrock → Saving to DynamoDB...
+            Archiving to S3 → Analyzing with AI inference API → Saving to DynamoDB...
           </span>
         </div>
       )}

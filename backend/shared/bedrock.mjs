@@ -10,13 +10,9 @@ const FALLBACK_MODEL_ID =
   process.env.BEDROCK_FALLBACK_MODEL_ID ||
   "global.anthropic.claude-haiku-4-5-20251001-v1:0";
 
-const GROQ_API_KEY = (process.env.GROQ_API_KEY || "").trim();
-const GROQ_MODEL_ID =
-  (process.env.GROQ_MODEL_ID || "openai/gpt-oss-120b").trim();
-
-const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
-const GEMINI_MODEL_ID =
-  (process.env.GEMINI_MODEL_ID || "gemini-3.5-flash-lite").trim();
+const DEFAULT_GROQ_MODEL_ID = "openai/gpt-oss-120b";
+const DEFAULT_GEMINI_MODEL_ID = "gemini-3.5-flash-lite";
+const EXTERNAL_TIMEOUT_MS = 20_000;
 
 const bedrockClient = new BedrockRuntimeClient({ region: REGION });
 
@@ -53,8 +49,25 @@ PATCH QUALITY RULES:
 - For Dockerfiles and Kubernetes YAML, preserve the user's intent and app names while fixing ALL syntax errors, selector/port mismatches, security issues (non-root user, pinned image tags), and missing resource limits.
 - Ensure patched_config is strictly valid syntax so it passes docker build or kubectl apply --dry-run=client immediately.`;
 
+function sanitizeErrorMessage(errOrMessage, secrets = []) {
+  let msg =
+    typeof errOrMessage === "string"
+      ? errOrMessage
+      : errOrMessage?.message || String(errOrMessage);
+
+  for (const secret of secrets) {
+    if (secret) {
+      msg = msg.split(secret).join("[REDACTED]");
+    }
+  }
+
+  // Redact any accidental URL query key parameters
+  msg = msg.replace(/([?&]key=)[^&\s]+/gi, "$1[REDACTED]");
+  return msg.slice(0, 300);
+}
+
 function extractJsonString(rawText) {
-  let cleaned = rawText
+  let cleaned = String(rawText || "")
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
@@ -89,45 +102,56 @@ function normalizeInputType(value, fallbackHint) {
   return "other";
 }
 
+function buildNormalizedTriage(parsed, originalConfig, inputTypeHint) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Model output JSON is not an object.");
+  }
+
+  const bugs = Array.isArray(parsed.bugs)
+    ? parsed.bugs.map((bug) => ({
+      line: String(bug?.line ?? "N/A"),
+      issue: String(bug?.issue ?? "Unspecified configuration issue"),
+      fix: String(bug?.fix ?? "Apply the patched configuration."),
+    }))
+    : [];
+
+  return {
+    inputType: normalizeInputType(parsed.inputType, inputTypeHint),
+    severity: normalizeSeverity(parsed.severity),
+    summary: String(
+      parsed.summary || "Configuration analyzed and patch generated."
+    ).trim(),
+    bugs:
+      bugs.length > 0
+        ? bugs
+        : [
+          {
+            line: "N/A",
+            issue: "No individual bugs itemized by model.",
+            fix: "Inspect the patched configuration for recommended improvements.",
+          },
+        ],
+    patched_config: String(parsed.patched_config || originalConfig),
+    cli_verification_command: String(
+      parsed.cli_verification_command ||
+      "echo 'Review patched config before deploying'"
+    ).trim(),
+  };
+}
+
+function tryParseTriageJson(rawText, originalConfig, inputTypeHint) {
+  const jsonText = extractJsonString(rawText);
+  const parsed = JSON.parse(jsonText);
+  return buildNormalizedTriage(parsed, originalConfig, inputTypeHint);
+}
+
 export function parseAndValidateTriageJson(
   rawText,
   originalConfig,
   inputTypeHint
 ) {
   try {
-    const jsonText = extractJsonString(rawText);
-    const parsed = JSON.parse(jsonText);
-
-    const bugs = Array.isArray(parsed.bugs)
-      ? parsed.bugs.map((bug) => ({
-        line: String(bug?.line ?? "N/A"),
-        issue: String(bug?.issue ?? "Unspecified configuration issue"),
-        fix: String(bug?.fix ?? "Apply the patched configuration."),
-      }))
-      : [];
-
-    return {
-      inputType: normalizeInputType(parsed.inputType, inputTypeHint),
-      severity: normalizeSeverity(parsed.severity),
-      summary: String(
-        parsed.summary || "Configuration analyzed and patch generated."
-      ).trim(),
-      bugs:
-        bugs.length > 0
-          ? bugs
-          : [
-            {
-              line: "N/A",
-              issue: "No individual bugs itemized by model.",
-              fix: "Inspect the patched configuration for recommended improvements.",
-            },
-          ],
-      patched_config: String(parsed.patched_config || originalConfig),
-      cli_verification_command: String(
-        parsed.cli_verification_command ||
-        "echo 'Review patched config before deploying'"
-      ).trim(),
-    };
+    return tryParseTriageJson(rawText, originalConfig, inputTypeHint);
   } catch (parseErr) {
     console.error("Failed to parse model JSON output:", parseErr.message);
     return {
@@ -138,7 +162,7 @@ export function parseAndValidateTriageJson(
       bugs: [
         {
           line: "N/A",
-          issue: rawText.slice(0, 1200) || "Empty response from model.",
+          issue: String(rawText || "").slice(0, 1200) || "Empty response from model.",
           fix: "Click Analyze again to regenerate a structured JSON report.",
         },
       ],
@@ -179,15 +203,15 @@ async function invokeConverse(modelId, userPrompt) {
   return textBlock.text;
 }
 
-async function invokeGroq(userPrompt) {
+async function invokeGroq(userPrompt, apiKey, modelId) {
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${GROQ_API_KEY}`,
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: GROQ_MODEL_ID,
+      model: modelId,
       messages: [
         { role: "system", content: OPSPATCH_SYSTEM_PROMPT },
         { role: "user", content: userPrompt },
@@ -196,31 +220,34 @@ async function invokeGroq(userPrompt) {
       max_completion_tokens: 4096,
       response_format: { type: "json_object" },
     }),
+    signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
   });
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Groq API error (${res.status}): ${errText.slice(0, 300)}`);
+    const errText = await res.text().catch(() => "");
+    throw new Error(
+      `HTTP ${res.status}: ${sanitizeErrorMessage(errText, [apiKey])}`
+    );
   }
 
   const data = await res.json();
   const content = data?.choices?.[0]?.message?.content;
-  if (!content) {
+  if (!content || typeof content !== "string") {
     throw new Error("Groq API returned an empty response.");
   }
   return content;
 }
 
-async function invokeGemini(userPrompt) {
+async function invokeGemini(userPrompt, apiKey, geminiModel) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    GEMINI_MODEL_ID
+    geminiModel
   )}:generateContent`;
 
   const res = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-goog-api-key": GEMINI_API_KEY,
+      "x-goog-api-key": apiKey,
     },
     body: JSON.stringify({
       systemInstruction: {
@@ -233,24 +260,29 @@ async function invokeGemini(userPrompt) {
         },
       ],
       generationConfig: {
-        temperature: 0.1,
-        maxOutputTokens: 4096,
         responseMimeType: "application/json",
       },
     }),
+    signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
   });
 
   if (!res.ok) {
-    const errText = await res.text();
+    const errText = await res.text().catch(() => "");
     throw new Error(
-      `Gemini API error (${res.status}): ${errText.slice(0, 300)}`
+      `HTTP ${res.status}: ${sanitizeErrorMessage(errText, [apiKey])}`
     );
   }
 
   const data = await res.json();
-  const parts = data?.candidates?.[0]?.content?.parts || [];
-  const text = parts.map((p) => p?.text || "").join("");
-  if (!text) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  const text = Array.isArray(parts)
+    ? parts
+        .filter((part) => !part?.thought && typeof part?.text === "string")
+        .map((part) => part.text)
+        .join("")
+    : "";
+
+  if (!text.trim()) {
     throw new Error("Gemini API returned an empty response.");
   }
   return text;
@@ -261,6 +293,16 @@ export async function analyzeWithBedrock({
   content,
   inputTypeHint = "auto",
 }) {
+  const groqApiKey = (process.env.GROQ_API_KEY || "").trim();
+  const groqModel = (process.env.GROQ_MODEL_ID || DEFAULT_GROQ_MODEL_ID).trim();
+
+  const geminiApiKey = (process.env.GEMINI_API_KEY || "").trim();
+  const geminiModel = (
+    process.env.GEMINI_MODEL_ID || DEFAULT_GEMINI_MODEL_ID
+  ).trim();
+
+  const secrets = [groqApiKey, geminiApiKey];
+
   const numberedLines = content
     .split(/\r?\n/)
     .map((line, idx) => `${idx + 1}: ${line}`)
@@ -276,78 +318,76 @@ export async function analyzeWithBedrock({
     "--- END INPUT ---",
   ].join("\n");
 
-  let rawModelText = "";
-  let modelUsed = PRIMARY_MODEL_ID;
-  let lastError = null;
+  const failures = [];
 
-  // 1. Primary: Amazon Bedrock (Nova Lite)
+  // Tier 1 — Amazon Bedrock (Primary: Nova Lite, optional Haiku fallback unless account hold)
   try {
-    rawModelText = await invokeConverse(PRIMARY_MODEL_ID, userPrompt);
+    const rawPrimary = await invokeConverse(PRIMARY_MODEL_ID, userPrompt);
+    const triage = tryParseTriageJson(rawPrimary, content, inputTypeHint);
+    return { triage, modelUsed: PRIMARY_MODEL_ID };
   } catch (primaryErr) {
-    lastError = primaryErr;
-    const isAccountHold = /Operation not allowed/i.test(
-      primaryErr?.message || ""
-    );
-    console.warn(
-      `Primary Bedrock model (${PRIMARY_MODEL_ID}) failed: ${primaryErr.message}`
-    );
+    const reason = sanitizeErrorMessage(primaryErr, secrets);
+    const isAccountHold = /Operation not allowed/i.test(reason);
+    failures.push(`Bedrock (${PRIMARY_MODEL_ID}): ${reason}`);
+    console.warn(`Tier 1 Bedrock (${PRIMARY_MODEL_ID}) failed: ${reason}`);
 
-    // 2. Secondary Bedrock fallback (skip if account-level Bedrock hold)
     if (
       !isAccountHold &&
       FALLBACK_MODEL_ID &&
       FALLBACK_MODEL_ID !== PRIMARY_MODEL_ID
     ) {
       try {
-        rawModelText = await invokeConverse(FALLBACK_MODEL_ID, userPrompt);
-        modelUsed = FALLBACK_MODEL_ID;
-        lastError = null;
+        const rawSecondary = await invokeConverse(
+          FALLBACK_MODEL_ID,
+          userPrompt
+        );
+        const triage = tryParseTriageJson(rawSecondary, content, inputTypeHint);
+        return { triage, modelUsed: FALLBACK_MODEL_ID };
       } catch (secondaryErr) {
-        lastError = secondaryErr;
+        const secondaryReason = sanitizeErrorMessage(secondaryErr, secrets);
+        failures.push(`Bedrock (${FALLBACK_MODEL_ID}): ${secondaryReason}`);
         console.warn(
-          `Fallback Bedrock model (${FALLBACK_MODEL_ID}) failed: ${secondaryErr.message}`
+          `Tier 1 Bedrock fallback (${FALLBACK_MODEL_ID}) failed: ${secondaryReason}`
         );
       }
     }
   }
 
-  // 3. External fallback: Groq API (if GROQ_API_KEY is set)
-  if (!rawModelText && GROQ_API_KEY) {
+  // Tier 2 — Groq (1st Fallback, when GROQ_API_KEY is set)
+  if (groqApiKey) {
     try {
-      rawModelText = await invokeGroq(userPrompt);
-      modelUsed = `groq/${GROQ_MODEL_ID}`;
-      lastError = null;
+      const rawGroq = await invokeGroq(userPrompt, groqApiKey, groqModel);
+      const triage = tryParseTriageJson(rawGroq, content, inputTypeHint);
+      return { triage, modelUsed: `groq/${groqModel}` };
     } catch (groqErr) {
-      lastError = groqErr;
-      console.warn(`Groq fallback failed: ${groqErr.message}`);
+      const reason = sanitizeErrorMessage(groqErr, secrets);
+      failures.push(`Groq (${groqModel}): ${reason}`);
+      console.warn(`Tier 2 Groq (${groqModel}) failed: ${reason}`);
     }
   }
 
-  // 4. External fallback: Gemini API (if GEMINI_API_KEY is set)
-  if (!rawModelText && GEMINI_API_KEY) {
+  // Tier 3 — Google Gemini native REST API (2nd Fallback, when GEMINI_API_KEY is set)
+  if (geminiApiKey) {
     try {
-      rawModelText = await invokeGemini(userPrompt);
-      modelUsed = `gemini/${GEMINI_MODEL_ID}`;
-      lastError = null;
+      const rawGemini = await invokeGemini(
+        userPrompt,
+        geminiApiKey,
+        geminiModel
+      );
+      const triage = parseAndValidateTriageJson(
+        rawGemini,
+        content,
+        inputTypeHint
+      );
+      return { triage, modelUsed: `gemini:${geminiModel}` };
     } catch (geminiErr) {
-      lastError = geminiErr;
-      console.warn(`Gemini fallback failed: ${geminiErr.message}`);
+      const reason = sanitizeErrorMessage(geminiErr, secrets);
+      failures.push(`Gemini (${geminiModel}): ${reason}`);
+      console.warn(`Tier 3 Gemini (${geminiModel}) failed: ${reason}`);
     }
   }
 
-  if (!rawModelText) {
-    throw (
-      lastError ||
-      new Error(
-        "All configured AI providers failed. Set GROQ_API_KEY or GEMINI_API_KEY as fallback."
-      )
-    );
-  }
-
-  const triage = parseAndValidateTriageJson(
-    rawModelText,
-    content,
-    inputTypeHint
+  throw new Error(
+    `All configured AI tiers failed: ${failures.join(" | ")}`
   );
-  return { triage, modelUsed };
 }

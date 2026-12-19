@@ -9,7 +9,7 @@
         "logs:CreateLogStream",
         "logs:PutLogEvents"
       ],
-      "Resource": "arn:aws:logs:${AWS_REGION}:${AWS_ACCOUNT_ID}:log-group:/aws/lambda/opspatch-*:*"
+      "Resource": "arn:aws:logs:${ap-south-1}:${273594612905}:log-group:/aws/lambda/opspatch-*:*"
     },
     {
       "Sid": "AllowArchiveRawInputsToS3",
@@ -17,7 +17,7 @@
       "Action": [
         "s3:PutObject"
       ],
-      "Resource": "arn:aws:s3:::${S3_BUCKET_NAME}/uploads/*"
+      "Resource": "arn:aws:s3:::${opspatch-273594612905-ap-south-1-273594612905-ap-south-1-an}/uploads/*"
     },
     {
       "Sid": "AllowTriageIncidentsDynamoDBAccess",
@@ -28,7 +28,7 @@
         "dynamodb:Scan",
         "dynamodb:Query"
       ],
-      "Resource": "arn:aws:dynamodb:${AWS_REGION}:${AWS_ACCOUNT_ID}:table/TriageIncidents"
+      "Resource": "arn:aws:dynamodb:${ap-south-1}:${273594612905}:table/TriageIncidents"
     },
     {
       "Sid": "AllowBedrockConverseNovaLiteAndHaikuFallback",
@@ -37,14 +37,14 @@
         "bedrock:InvokeModel"
       ],
       "Resource": [
-        "arn:aws:bedrock:${AWS_REGION}:${AWS_ACCOUNT_ID}:inference-profile/apac.amazon.nova-lite-v1:0",
-        "arn:aws:bedrock:${AWS_REGION}:${AWS_ACCOUNT_ID}:inference-profile/us.amazon.nova-lite-v1:0",
-        "arn:aws:bedrock:${AWS_REGION}:${AWS_ACCOUNT_ID}:inference-profile/global.anthropic.claude-haiku-4-5-20251001-v1:0",
-        "arn:aws:bedrock:${AWS_REGION}:${AWS_ACCOUNT_ID}:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0",
-        "arn:aws:bedrock:${AWS_REGION}::inference-profile/apac.amazon.nova-lite-v1:0",
-        "arn:aws:bedrock:${AWS_REGION}::inference-profile/us.amazon.nova-lite-v1:0",
-        "arn:aws:bedrock:${AWS_REGION}::inference-profile/global.anthropic.claude-haiku-4-5-20251001-v1:0",
-        "arn:aws:bedrock:${AWS_REGION}::inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:${ap-south-1}:${273594612905}:inference-profile/apac.amazon.nova-lite-v1:0",
+        "arn:aws:bedrock:${ap-south-1}:${273594612905}:inference-profile/us.amazon.nova-lite-v1:0",
+        "arn:aws:bedrock:${ap-south-1}:${273594612905}:inference-profile/global.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:${ap-south-1}:${273594612905}:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:${ap-south-1}::inference-profile/apac.amazon.nova-lite-v1:0",
+        "arn:aws:bedrock:${ap-south-1}::inference-profile/us.amazon.nova-lite-v1:0",
+        "arn:aws:bedrock:${ap-south-1}::inference-profile/global.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:${ap-south-1}::inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0",
         "arn:aws:bedrock:*::foundation-model/amazon.nova-lite-v1:0",
         "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
         "arn:aws:bedrock:::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"

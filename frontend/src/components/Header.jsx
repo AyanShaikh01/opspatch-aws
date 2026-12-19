@@ -1,6 +1,6 @@
 import { History, Moon, Sun, Terminal } from "lucide-react";
 
-const AWS_PIPELINE_STEPS = ["S3", "Lambda", "Bedrock", "DynamoDB"];
+const AWS_PIPELINE_STEPS = ["S3", "Lambda", "AI API", "DynamoDB"];
 
 export default function Header({
   incidentCount,

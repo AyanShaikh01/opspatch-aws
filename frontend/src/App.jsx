@@ -273,10 +273,9 @@ export default function App() {
             Diagnose broken configs &amp; crash logs in seconds
           </h2>
           <p className="max-w-3xl text-sm text-muted">
-            Archives raw artifacts to Amazon S3, triages root causes with Amazon
-            Bedrock (Nova Lite with automatic Claude Haiku 4.5 fallback),
-            persists incident history in DynamoDB, and generates ready-to-deploy
-            patches.
+            Archives raw artifacts to Amazon S3, triages configs via an AI
+            inference API with automatic fallback, persists incident history in
+            DynamoDB, and generates ready-to-deploy patches.
           </p>
         </div>
 
@@ -360,8 +359,8 @@ export default function App() {
       <footer className="border-t border-edge bg-page py-4">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-muted sm:px-6 lg:px-8">
           <span>
-            OpsPatch · Built on AWS Amplify, API Gateway, Lambda, S3, Amazon
-            Bedrock, DynamoDB &amp; CloudWatch Logs
+            OpsPatch · Built on AWS Amplify, API Gateway, Lambda, S3, AI
+            inference API, DynamoDB &amp; CloudWatch Logs
           </span>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
             <span>
