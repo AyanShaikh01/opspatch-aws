@@ -41,23 +41,23 @@ export default function SideBySideDiffViewer({
   return (
     <section
       aria-label="Side-by-side patch diff"
-      className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90"
+      className="overflow-hidden rounded-xl border border-edge bg-surface"
     >
       {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-edge-subtle bg-surface px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <GitCompareArrows className="h-5 w-5 text-cyan-400" />
-            <h3 className="text-base font-semibold text-slate-100">
+            <GitCompareArrows className="h-5 w-5 text-accent" />
+            <h3 className="text-base font-semibold text-ink">
               Side-by-Side Patch Diff
             </h3>
           </div>
 
           <div className="flex items-center gap-1.5 font-mono text-xs">
-            <span className="rounded border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-rose-300">
+            <span className="rounded border border-sev-critical-edge bg-diff-del px-2 py-0.5 text-diff-del-ink">
               -{removedCount} removed
             </span>
-            <span className="rounded border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-emerald-300">
+            <span className="rounded border border-diff-add-edge/40 bg-diff-add px-2 py-0.5 text-diff-add-ink">
               +{addedCount} added
             </span>
           </div>
@@ -66,10 +66,10 @@ export default function SideBySideDiffViewer({
         <button
           type="button"
           onClick={handleCopyPatched}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-cyan-500/50 ${
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-accent-strong/40 ${
             copied
-              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-              : "border-slate-700 bg-slate-950 text-slate-200 hover:border-cyan-500/50 hover:text-white"
+              ? "border-diff-add-edge/50 bg-diff-add text-diff-add-ink"
+              : "border-transparent bg-accent-strong text-accent-strong-ink hover:opacity-90"
           }`}
         >
           {copied ? (
@@ -79,7 +79,7 @@ export default function SideBySideDiffViewer({
             </>
           ) : (
             <>
-              <Copy className="h-3.5 w-3.5 text-cyan-400" />
+              <Copy className="h-3.5 w-3.5" />
               <span>Copy Patched Config</span>
             </>
           )}
@@ -87,14 +87,14 @@ export default function SideBySideDiffViewer({
       </div>
 
       {/* Synchronized Split Panes */}
-      <div className="grid grid-cols-1 divide-y divide-slate-800 bg-[#0B1120] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+      <div className="grid grid-cols-1 divide-y divide-edge-subtle bg-code lg:grid-cols-2 lg:divide-x lg:divide-y-0">
         {/* Left Pane: Original */}
         <div className="min-w-0">
-          <div className="flex items-center justify-between border-b border-slate-800 bg-slate-950/70 px-4 py-2 font-mono text-xs">
-            <span className="truncate text-rose-300">
+          <div className="flex items-center justify-between border-b border-edge-subtle bg-surface/60 px-4 py-2 font-mono text-xs">
+            <span className="truncate font-medium text-diff-del-ink">
               Original ({filename || "input.txt"})
             </span>
-            <span className="text-slate-500">Before</span>
+            <span className="text-muted">Before</span>
           </div>
           <div className="overflow-x-auto font-mono text-sm leading-6">
             {rows.map((row, idx) => {
@@ -105,16 +105,20 @@ export default function SideBySideDiffViewer({
                   key={`left-${idx}`}
                   className={`flex min-w-max ${
                     isRemoved
-                      ? "border-l-2 border-rose-500 bg-rose-500/15 text-rose-200"
+                      ? "border-l-2 border-diff-del-edge bg-diff-del text-diff-del-ink"
                       : isEmpty
-                        ? "border-l-2 border-transparent bg-slate-950/40 text-slate-600"
-                        : "border-l-2 border-transparent text-slate-300"
+                        ? "border-l-2 border-transparent bg-diff-empty text-muted"
+                        : "border-l-2 border-transparent text-ink"
                   }`}
                 >
-                  <span className="w-11 shrink-0 select-none px-2.5 text-right text-xs leading-6 text-slate-500">
+                  <span
+                    className={`w-11 shrink-0 select-none px-2.5 text-right text-xs leading-6 ${
+                      isRemoved ? "text-diff-del-ink/85" : "text-muted"
+                    }`}
+                  >
                     {row.leftNum ?? ""}
                   </span>
-                  <span className="w-5 shrink-0 select-none text-center text-xs leading-6 text-rose-400">
+                  <span className="w-5 shrink-0 select-none text-center text-xs leading-6 text-diff-del-ink">
                     {isRemoved ? "-" : ""}
                   </span>
                   <pre className="pr-4 whitespace-pre">{row.leftText || " "}</pre>
@@ -126,11 +130,11 @@ export default function SideBySideDiffViewer({
 
         {/* Right Pane: Patched */}
         <div className="min-w-0">
-          <div className="flex items-center justify-between border-b border-slate-800 bg-slate-950/70 px-4 py-2 font-mono text-xs">
-            <span className="truncate text-emerald-300">
+          <div className="flex items-center justify-between border-b border-edge-subtle bg-surface/60 px-4 py-2 font-mono text-xs">
+            <span className="truncate font-medium text-diff-add-ink">
               Patched Config (Ready to Deploy)
             </span>
-            <span className="text-slate-500">After</span>
+            <span className="text-muted">After</span>
           </div>
           <div className="overflow-x-auto font-mono text-sm leading-6">
             {rows.map((row, idx) => {
@@ -141,16 +145,20 @@ export default function SideBySideDiffViewer({
                   key={`right-${idx}`}
                   className={`flex min-w-max ${
                     isAdded
-                      ? "border-l-2 border-emerald-500 bg-emerald-500/15 text-emerald-200"
+                      ? "border-l-2 border-diff-add-edge bg-diff-add text-diff-add-ink"
                       : isEmpty
-                        ? "border-l-2 border-transparent bg-slate-950/40 text-slate-600"
-                        : "border-l-2 border-transparent text-slate-300"
+                        ? "border-l-2 border-transparent bg-diff-empty text-muted"
+                        : "border-l-2 border-transparent text-ink"
                   }`}
                 >
-                  <span className="w-11 shrink-0 select-none px-2.5 text-right text-xs leading-6 text-slate-500">
+                  <span
+                    className={`w-11 shrink-0 select-none px-2.5 text-right text-xs leading-6 ${
+                      isAdded ? "text-diff-add-ink/85" : "text-muted"
+                    }`}
+                  >
                     {row.rightNum ?? ""}
                   </span>
-                  <span className="w-5 shrink-0 select-none text-center text-xs leading-6 text-emerald-400">
+                  <span className="w-5 shrink-0 select-none text-center text-xs leading-6 text-diff-add-ink">
                     {isAdded ? "+" : ""}
                   </span>
                   <pre className="pr-4 whitespace-pre">{row.rightText || " "}</pre>

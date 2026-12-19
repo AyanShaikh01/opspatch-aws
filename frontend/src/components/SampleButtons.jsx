@@ -8,20 +8,20 @@ const SAMPLE_ICON_MAP = {
 };
 
 const SAMPLE_BADGE_MAP = {
-  dockerfile: "border-sky-500/30 bg-sky-500/15 text-sky-300",
-  "kubernetes-yaml": "border-indigo-500/30 bg-indigo-500/15 text-indigo-300",
-  "crash-log": "border-rose-500/30 bg-rose-500/15 text-rose-300",
+  dockerfile: "border-sev-info-edge bg-sev-info text-sev-info-ink",
+  "kubernetes-yaml": "border-sev-warning-edge bg-sev-warning text-sev-warning-ink",
+  "crash-log": "border-sev-critical-edge bg-sev-critical text-sev-critical-ink",
 };
 
 export default function SampleButtons({ activeSampleId, onSelectSample }) {
   return (
     <section aria-label="Demo presets" className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-          <PlayCircle className="h-3.5 w-3.5 text-cyan-400" />
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
+          <PlayCircle className="h-3.5 w-3.5 text-accent" />
           <span>One-Click Broken Demo Presets</span>
         </div>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-muted">
           Click any preset to load directly into the triage editor
         </span>
       </div>
@@ -32,17 +32,17 @@ export default function SampleButtons({ activeSampleId, onSelectSample }) {
           const Icon = SAMPLE_ICON_MAP[sample.inputType] || FileWarning;
           const badgeStyle =
             SAMPLE_BADGE_MAP[sample.inputType] ||
-            "border-slate-700 bg-slate-800 text-slate-300";
+            "border-edge bg-elevated text-ink";
 
           return (
             <button
               key={sample.id}
               type="button"
               onClick={() => onSelectSample(sample)}
-              className={`group flex h-full flex-col items-start rounded-xl border p-4 text-left transition focus:outline-none focus:ring-2 focus:ring-cyan-500/50 ${
+              className={`group flex h-full flex-col items-start rounded-xl border p-4 text-left focus:outline-none focus:ring-2 focus:ring-accent-strong/40 ${
                 isActive
-                  ? "border-cyan-500/60 bg-cyan-500/10 shadow-lg shadow-cyan-500/5"
-                  : "border-slate-800 bg-slate-900/90 hover:border-slate-700 hover:bg-slate-900"
+                  ? "border-accent bg-accent-soft ring-1 ring-accent"
+                  : "border-edge bg-surface hover:border-accent-strong hover:bg-elevated"
               }`}
             >
               <div className="mb-2.5 flex w-full items-center justify-between gap-2">
@@ -52,15 +52,15 @@ export default function SampleButtons({ activeSampleId, onSelectSample }) {
                   <Icon className="h-3.5 w-3.5" />
                   {sample.badge}
                 </span>
-                <span className="font-mono text-[11px] text-slate-500 group-hover:text-slate-400">
+                <span className="font-mono text-[11px] text-muted group-hover:text-ink">
                   {sample.filename}
                 </span>
               </div>
 
-              <h3 className="text-sm font-semibold text-slate-100 group-hover:text-cyan-200">
+              <h3 className="text-sm font-semibold text-ink">
                 {sample.label}
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              <p className="mt-1 text-xs leading-relaxed text-muted group-hover:text-ink">
                 {sample.description}
               </p>
             </button>

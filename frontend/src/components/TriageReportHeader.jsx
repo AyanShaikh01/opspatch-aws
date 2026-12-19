@@ -12,17 +12,17 @@ import {
 const SEVERITY_CONFIG = {
   critical: {
     label: "CRITICAL",
-    classes: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+    classes: "bg-sev-critical text-sev-critical-ink border-sev-critical-edge",
     Icon: ShieldAlert,
   },
   warning: {
     label: "WARNING",
-    classes: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    classes: "bg-sev-warning text-sev-warning-ink border-sev-warning-edge",
     Icon: AlertTriangle,
   },
   info: {
     label: "INFO",
-    classes: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+    classes: "bg-sev-info text-sev-info-ink border-sev-info-edge",
     Icon: Info,
   },
 };
@@ -45,7 +45,7 @@ export default function TriageReportHeader({ report }) {
   return (
     <section
       aria-label="Triage report summary"
-      className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90"
+      className="overflow-hidden rounded-xl border border-edge bg-surface"
     >
       <div className="p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -57,54 +57,64 @@ export default function TriageReportHeader({ report }) {
           </span>
 
           {report.inputType && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-1 font-mono text-xs text-slate-300">
-              <FileCode2 className="h-3.5 w-3.5 text-cyan-400" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-elevated px-2.5 py-1 font-mono text-xs text-ink">
+              <FileCode2 className="h-3.5 w-3.5 text-ink" />
               {report.inputType}
             </span>
           )}
 
+          {report.modelUsed && (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-model-edge bg-model-bg px-2.5 py-1 font-mono text-xs font-medium text-model-ink"
+              title={report.modelUsed}
+            >
+              <Cpu className="h-3.5 w-3.5 shrink-0" />
+              <span className="max-w-[260px] truncate">{report.modelUsed}</span>
+            </span>
+          )}
+
           {report.filename && (
-            <span className="font-mono text-xs text-slate-400">
+            <span className="font-mono text-xs text-muted">
               {report.filename}
             </span>
           )}
         </div>
 
-        <h2 className="mt-3 text-lg font-semibold leading-snug text-slate-100 sm:text-xl">
+        <h2 className="mt-3 text-lg font-semibold leading-snug text-ink sm:text-xl">
           {report.summary}
         </h2>
       </div>
 
       {/* AWS Proof Metadata Strip */}
-      <div className="grid grid-cols-1 gap-x-6 gap-y-2 border-t border-slate-800 bg-[#0B1120] px-5 py-3 font-mono text-xs text-slate-400 sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-2 border-t border-edge-subtle bg-code px-5 py-3 font-mono text-xs text-muted sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-2">
-          <Hash className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
-          <span className="shrink-0 text-slate-500">Incident ID:</span>
-          <span className="truncate text-slate-200" title={report.incidentId}>
+          <Hash className="h-3.5 w-3.5 shrink-0 text-accent" />
+          <span className="shrink-0 text-muted">Incident ID:</span>
+          <span className="truncate text-ink" title={report.incidentId}>
             {report.incidentId}
           </span>
         </div>
 
         <div className="flex min-w-0 items-center gap-2">
-          <Database className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-          <span className="shrink-0 text-slate-500">S3 Archive:</span>
-          <span className="truncate text-slate-200" title={report.s3Key}>
+          <Database className="h-3.5 w-3.5 shrink-0 text-diff-add-ink" />
+          <span className="shrink-0 text-muted">S3 Archive:</span>
+          <span className="truncate text-ink" title={report.s3Key}>
             {report.s3Key}
           </span>
         </div>
 
         <div className="flex min-w-0 items-center gap-2">
-          <Cpu className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
-          <span className="shrink-0 text-slate-500">Model:</span>
-          <span className="truncate text-slate-200" title={report.modelUsed}>
+          <Cpu className="h-3.5 w-3.5 shrink-0 text-accent-strong" />
+          <span className="shrink-0 text-muted">Model:</span>
+          <span className="truncate text-ink" title={report.modelUsed}>
             {report.modelUsed}
           </span>
         </div>
 
         <div className="flex min-w-0 items-center gap-2">
-          <Clock className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-          <span className="shrink-0 text-slate-500">Timestamp:</span>
-          <span className="truncate text-slate-200">
+          <Clock className="h-3.5 w-3.5 shrink-0 text-sev-warning-ink" />
+          <span className="shrink-0 text-muted">Timestamp:</span>
+          <span className="truncate text-ink">
             {formatTimestamp(report.timestamp)}
           </span>
         </div>

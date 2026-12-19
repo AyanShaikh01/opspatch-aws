@@ -9,9 +9,9 @@ import {
 } from "lucide-react";
 
 const SEVERITY_BADGE = {
-  critical: "bg-rose-500/15 text-rose-400 border-rose-500/30",
-  warning: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-  info: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  critical: "bg-sev-critical text-sev-critical-ink border-sev-critical-edge",
+  warning: "bg-sev-warning text-sev-warning-ink border-sev-warning-edge",
+  info: "bg-sev-info text-sev-info-ink border-sev-info-edge",
 };
 
 function formatRelativeTime(isoString) {
@@ -65,22 +65,22 @@ export default function PastIncidentsDrawer({
     >
       {/* Clickable Backdrop */}
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+        className="fixed inset-0 bg-backdrop backdrop-blur-xs"
         onClick={onClose}
         aria-hidden="true"
       />
 
       {/* Slide-over Panel */}
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-slate-800 bg-slate-950 shadow-2xl">
+      <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-edge bg-surface shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-edge-subtle bg-surface px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <History className="h-5 w-5 text-cyan-400" />
+            <History className="h-5 w-5 text-accent" />
             <div>
-              <h2 className="text-sm font-semibold text-slate-100">
+              <h2 className="text-sm font-semibold text-ink">
                 Past Incidents (DynamoDB)
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted">
                 {incidents.length} stored report
                 {incidents.length === 1 ? "" : "s"}
               </p>
@@ -93,17 +93,19 @@ export default function PastIncidentsDrawer({
               onClick={onRefresh}
               disabled={isLoading}
               title="Refresh incidents from DynamoDB"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-300 transition hover:border-cyan-500/50 hover:text-white disabled:opacity-50"
+              aria-label="Refresh incidents from DynamoDB"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-edge bg-elevated text-ink hover:border-accent-strong focus:outline-none focus:ring-2 focus:ring-accent-strong/40 disabled:opacity-50"
             >
               <RefreshCw
-                className={`h-4 w-4 ${isLoading ? "animate-spin text-cyan-400" : ""}`}
+                className={`h-4 w-4 ${isLoading ? "animate-spin text-accent" : ""}`}
               />
             </button>
             <button
               type="button"
               onClick={onClose}
               title="Close drawer"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-300 transition hover:border-slate-700 hover:text-white"
+              aria-label="Close drawer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-edge bg-elevated text-ink hover:border-accent-strong focus:outline-none focus:ring-2 focus:ring-accent-strong/40"
             >
               <X className="h-4 w-4" />
             </button>
@@ -113,14 +115,14 @@ export default function PastIncidentsDrawer({
         {/* Drawer Body */}
         <div className="flex-1 overflow-y-auto p-4">
           {error && (
-            <div className="mb-3 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+            <div className="mb-3 flex items-start gap-2.5 rounded-lg border border-sev-critical-edge bg-sev-critical p-3 text-xs text-sev-critical-ink">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <div className="min-w-0 flex-1 space-y-1.5">
                 <p>{error}</p>
                 <button
                   type="button"
                   onClick={onRefresh}
-                  className="font-semibold text-rose-200 underline hover:text-white"
+                  className="font-semibold underline hover:opacity-80"
                 >
                   Retry fetch
                 </button>
@@ -129,14 +131,14 @@ export default function PastIncidentsDrawer({
           )}
 
           {isLoading && incidents.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-16 text-center text-sm text-slate-400">
-              <RefreshCw className="h-6 w-6 animate-spin text-cyan-400" />
+            <div className="flex flex-col items-center justify-center gap-2 py-16 text-center text-sm text-muted">
+              <RefreshCw className="h-6 w-6 animate-spin text-accent" />
               <p>Loading incidents from DynamoDB...</p>
             </div>
           ) : incidents.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 bg-slate-900/50 px-6 py-14 text-center">
-              <Database className="mb-3 h-8 w-8 text-slate-600" />
-              <p className="text-sm leading-relaxed text-slate-400">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-edge bg-code px-6 py-14 text-center">
+              <Database className="mb-3 h-8 w-8 text-muted" />
+              <p className="text-sm leading-relaxed text-muted">
                 No incidents recorded yet. Click a sample preset and run your
                 first AWS triage.
               </p>
@@ -156,10 +158,10 @@ export default function PastIncidentsDrawer({
                     key={incident.incidentId}
                     type="button"
                     onClick={() => onSelectIncident(incident)}
-                    className={`w-full rounded-xl border p-3.5 text-left transition focus:outline-none focus:ring-2 focus:ring-cyan-500/50 ${
+                    className={`group w-full rounded-xl border p-3.5 text-left focus:outline-none focus:ring-2 focus:ring-accent-strong/40 ${
                       isSelected
-                        ? "border-cyan-500/60 bg-cyan-500/10"
-                        : "border-slate-800 bg-slate-900/80 hover:border-slate-700 hover:bg-slate-900"
+                        ? "border-accent bg-accent-soft ring-1 ring-accent"
+                        : "border-edge-subtle bg-code hover:border-accent-strong hover:bg-elevated"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -168,21 +170,21 @@ export default function PastIncidentsDrawer({
                       >
                         {severityKey}
                       </span>
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted group-hover:text-ink">
                         <Clock className="h-3 w-3" />
                         {formatRelativeTime(incident.timestamp)}
                       </span>
                     </div>
 
-                    <p className="mt-2 truncate font-mono text-sm font-semibold text-slate-100">
+                    <p className="mt-2 truncate font-mono text-sm font-semibold text-ink">
                       {incident.filename || "input.txt"}
                     </p>
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-400">
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted group-hover:text-ink">
                       {incident.summary}
                     </p>
 
                     {incident.s3Key && (
-                      <p className="mt-2 truncate font-mono text-[11px] text-slate-500">
+                      <p className="mt-2 truncate font-mono text-[11px] text-muted group-hover:text-ink">
                         {incident.s3Key}
                       </p>
                     )}

@@ -24,12 +24,12 @@ export default function VerificationCommandBox({ command }) {
   return (
     <section
       aria-label="CLI verification command"
-      className="rounded-xl border border-emerald-500/30 bg-[#0B1120] p-4 sm:p-5"
+      className="rounded-xl border border-diff-add-edge/40 bg-surface p-4 sm:p-5"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Terminal className="h-4 w-4 text-emerald-400" />
-          <h3 className="text-sm font-semibold text-slate-100">
+          <Terminal className="h-4 w-4 text-diff-add-ink" />
+          <h3 className="text-sm font-semibold text-ink">
             CLI Verification Command
           </h3>
         </div>
@@ -37,10 +37,10 @@ export default function VerificationCommandBox({ command }) {
         <button
           type="button"
           onClick={handleCopy}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-accent-strong/40 ${
             copied
-              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-              : "border-slate-700 bg-slate-900 text-slate-200 hover:border-emerald-500/50 hover:text-white"
+              ? "border-diff-add-edge/50 bg-diff-add text-diff-add-ink"
+              : "border-edge bg-elevated text-ink hover:border-accent-strong"
           }`}
         >
           {copied ? (
@@ -50,16 +50,16 @@ export default function VerificationCommandBox({ command }) {
             </>
           ) : (
             <>
-              <Copy className="h-3.5 w-3.5 text-emerald-400" />
+              <Copy className="h-3.5 w-3.5 text-diff-add-ink" />
               <span>Copy Command</span>
             </>
           )}
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 px-4 py-3">
-        <code className="block whitespace-pre font-mono text-sm text-emerald-300">
-          <span className="select-none text-slate-500">$ </span>
+      <div className="overflow-x-auto rounded-lg border border-edge-subtle bg-code px-4 py-3">
+        <code className="block whitespace-pre font-mono text-sm text-diff-add-ink">
+          <span className="select-none text-muted">$ </span>
           {command}
         </code>
       </div>
