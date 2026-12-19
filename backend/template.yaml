@@ -1,0 +1,169 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: OpsPatch — Serverless Log & Config Triage Agent (API Gateway HTTP API, Lambda Node.js 22, S3, DynamoDB, Bedrock)
+
+Parameters:
+  BedrockModelId:
+    Type: String
+    Default: apac.amazon.nova-lite-v1:0
+    Description: Primary Bedrock Converse API model or cross-region inference profile ID
+  BedrockFallbackModelId:
+    Type: String
+    Default: global.anthropic.claude-haiku-4-5-20251001-v1:0
+    Description: Fallback Bedrock inference profile ID if the primary model fails
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures:
+      - x86_64
+    Tracing: PassThrough
+
+Resources:
+  UploadsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "opspatch-uploads-${AWS::AccountId}-${AWS::Region}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  TriageIncidentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: TriageIncidents
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: incidentId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: incidentId
+          KeyType: HASH
+
+  OpsPatchLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "opspatch-lambda-role-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: OpsPatchLeastPrivilegePolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: AllowOpsPatchCloudWatchLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/opspatch-*:*"
+              - Sid: AllowArchiveRawInputsToS3
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                Resource: !Sub "${UploadsBucket.Arn}/uploads/*"
+              - Sid: AllowTriageIncidentsDynamoDBAccess
+                Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:GetItem
+                  - dynamodb:Scan
+                  - dynamodb:Query
+                Resource: !GetAtt TriageIncidentsTable.Arn
+              - Sid: AllowBedrockConverseNovaLiteAndHaikuFallback
+                Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                Resource:
+                  - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/apac.amazon.nova-lite-v1:0"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-lite-v1:0"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}::inference-profile/apac.amazon.nova-lite-v1:0"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}::inference-profile/us.amazon.nova-lite-v1:0"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}::inference-profile/global.anthropic.claude-haiku-4-5-20251001-v1:0"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}::inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+                  - "arn:aws:bedrock:*::foundation-model/amazon.nova-lite-v1:0"
+                  - "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+                  - "arn:aws:bedrock:::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+
+  OpsPatchHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Name: OpsPatchHttpApi
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - content-type
+        MaxAge: 300
+
+  TriageHandlerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: opspatch-triage-handler
+      CodeUri: .
+      Handler: triage-handler/index.handler
+      Timeout: 30
+      MemorySize: 512
+      Role: !GetAtt OpsPatchLambdaRole.Arn
+      Environment:
+        Variables:
+          S3_BUCKET_NAME: !Ref UploadsBucket
+          DYNAMODB_TABLE_NAME: !Ref TriageIncidentsTable
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_FALLBACK_MODEL_ID: !Ref BedrockFallbackModelId
+      Events:
+        AnalyzePost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref OpsPatchHttpApi
+            Path: /analyze
+            Method: POST
+
+  HistoryHandlerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: opspatch-history-handler
+      CodeUri: .
+      Handler: history-handler/index.handler
+      Timeout: 10
+      MemorySize: 256
+      Role: !GetAtt OpsPatchLambdaRole.Arn
+      Environment:
+        Variables:
+          DYNAMODB_TABLE_NAME: !Ref TriageIncidentsTable
+      Events:
+        IncidentsGet:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref OpsPatchHttpApi
+            Path: /incidents
+            Method: GET
+
+Outputs:
+  ApiInvokeUrl:
+    Description: Base HTTP API Gateway Invoke URL (set as VITE_API_URL in frontend)
+    Value: !Sub "https://${OpsPatchHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  S3BucketName:
+    Description: S3 bucket archiving raw uploaded logs and configs
+    Value: !Ref UploadsBucket
+  DynamoDBTableName:
+    Description: DynamoDB table storing triage incident reports
+    Value: !Ref TriageIncidentsTable

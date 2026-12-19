@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Build outputs
+frontend/dist/
+dist/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+frontend/.env
+backend/.env
+
+# AWS SAM / packaging artifacts
+.aws-sam/
+backend/*.zip
+*.zip
+samconfig.toml
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE settings
+.vscode/
+.idea/
